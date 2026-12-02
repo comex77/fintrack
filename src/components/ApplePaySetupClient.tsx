@@ -143,7 +143,7 @@ export function ApplePaySetupClient({
       const data = await res.json();
       if (res.ok && data.plistXml) {
         const blob = new Blob([data.plistXml], {
-          type: "application/x-apple-aspen-config",
+          type: "application/octet-stream",
         });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
