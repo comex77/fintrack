@@ -4,11 +4,13 @@ import { useState, useSyncExternalStore } from "react";
 import {
   Check,
   Copy,
+  Download,
   KeyRound,
   Nfc,
   Plus,
   Send,
   Smartphone,
+  Terminal,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "./AppShell";
@@ -35,6 +37,9 @@ const subscribeNoop = () => () => {};
 const getClientOrigin = () => window.location.origin;
 const getServerOrigin = () => "https://your-fintrack-app.vercel.app";
 
+const MAC_SIGN_COMMAND =
+  'plutil -convert binary1 ~/Downloads/"FinTrack Apple Pay.unsigned.shortcut" && shortcuts sign -m anyone -i ~/Downloads/"FinTrack Apple Pay.unsigned.shortcut" -o ~/Downloads/"FinTrack Apple Pay.shortcut" && open ~/Downloads/"FinTrack Apple Pay.shortcut"';
+
 export function ApplePaySetupClient({
   user,
   initialKeys,
@@ -47,6 +52,8 @@ export function ApplePaySetupClient({
   const [creatingKey, setCreatingKey] = useState(false);
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [downloadingShortcut, setDownloadingShortcut] = useState(false);
+  const [shortcutReady, setShortcutReady] = useState(false);
   const origin = useSyncExternalStore(
     subscribeNoop,
     getClientOrigin,
@@ -70,6 +77,51 @@ export function ApplePaySetupClient({
     await navigator.clipboard.writeText(value);
     setCopiedField(id);
     setTimeout(() => setCopiedField(null), 1800);
+  }
+
+  async function handleDownloadShortcut() {
+    setDownloadingShortcut(true);
+    try {
+      const res = await fetch("/api/apple-shortcut", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          origin,
+          label: "Apple Pay Shortcut (Auto)",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.plistXml) {
+        const blob = new Blob([data.plistXml], {
+          type: "application/x-apple-aspen-config",
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = data.filename || "FinTrack Apple Pay.unsigned.shortcut";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+
+        if (data.apiKey) {
+          setRevealedKey(data.apiKey.rawKey);
+          setKeys((prev) => [
+            {
+              id: data.apiKey.id,
+              label: data.apiKey.label,
+              keyPrefix: data.apiKey.keyPrefix,
+              lastUsedAt: null,
+              createdAt: data.apiKey.createdAt,
+            },
+            ...prev,
+          ]);
+        }
+        setShortcutReady(true);
+      }
+    } finally {
+      setDownloadingShortcut(false);
+    }
   }
 
   async function handleCreateKey(e: React.FormEvent) {
@@ -157,18 +209,128 @@ export function ApplePaySetupClient({
         <div>
           <h1 className="page-title">Apple Pay Shortcut Setup</h1>
           <p className="page-subtitle">
-            Tap your card with Apple Pay, pick a category on your iPhone, and
-            log MYR spending automatically.
+            Download your pre-built Apple Shortcut on Mac, let it sync to iPhone
+            via iCloud, and hook up your Apple Pay tap trigger in 20 seconds.
           </p>
         </div>
       </div>
 
+      {/* Prominent One-Click Mac Shortcut Generator */}
+      <section className="card" style={{ marginBottom: 20 }}>
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">
+              Fastest Setup: Download Pre-Built Shortcut (Mac → iPhone)
+            </h2>
+            <p className="field-hint" style={{ margin: "4px 0 0" }}>
+              Pre-wired with your live URL, a fresh personal API key, your
+              categories ({categoryMenuList}), and confirmation banner.
+            </p>
+          </div>
+          <button
+            id="download-shortcut-btn"
+            type="button"
+            className="btn btn-primary"
+            onClick={handleDownloadShortcut}
+            disabled={downloadingShortcut}
+          >
+            <Download size={16} />
+            {downloadingShortcut
+              ? "Building Shortcut..."
+              : "Generate & Download Shortcut"}
+          </button>
+        </div>
+
+        {shortcutReady && (
+          <div className="banner-success">
+            <span>
+              <strong>Downloaded!</strong> Run the 1-line command below in Mac
+              Terminal to sign &amp; import it into Shortcuts (iCloud syncs it
+              to your iPhone automatically).
+            </span>
+          </div>
+        )}
+
+        <ol className="step-list">
+          <li className="step-item">
+            <span className="step-num">1</span>
+            <div className="step-body">
+              Click <strong>Generate &amp; Download Shortcut</strong> above on
+              your Mac (saves{" "}
+              <code>FinTrack Apple Pay.unsigned.shortcut</code> to{" "}
+              <code>~/Downloads</code>).
+            </div>
+          </li>
+          <li className="step-item">
+            <span className="step-num">2</span>
+            <div className="step-body">
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  marginBottom: 8,
+                }}
+              >
+                <span>
+                  Open <strong>Terminal</strong> on your Mac, paste this
+                  command, and click <strong>Add Shortcut</strong> when the
+                  dialog pops up:
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => copyText("mac-sign", MAC_SIGN_COMMAND)}
+                >
+                  {copiedField === "mac-sign" ? (
+                    <Check size={14} />
+                  ) : (
+                    <Terminal size={14} />
+                  )}
+                  {copiedField === "mac-sign" ? "Copied" : "Copy Command"}
+                </button>
+              </div>
+              <div className="code-box">
+                <pre>{MAC_SIGN_COMMAND}</pre>
+              </div>
+            </div>
+          </li>
+          <li className="step-item">
+            <span className="step-num">3</span>
+            <div className="step-body">
+              On your <strong>iPhone</strong>, connect the Apple Pay tap
+              trigger (only 2 actions):
+              <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                <li>
+                  Open <strong>Shortcuts → Automation → + → Transaction</strong>{" "}
+                  → choose your card(s) → <strong>Run Immediately</strong> →{" "}
+                  <strong>New Blank Automation</strong>.
+                </li>
+                <li>
+                  Add <strong>Text</strong> with 3 lines (tap{" "}
+                  <em>Shortcut Input</em> above the keyboard for each):
+                  <br />
+                  Line 1: <code>Amount</code> · Line 2: <code>Merchant</code> ·
+                  Line 3: <code>Card or Pass</code>
+                </li>
+                <li>
+                  Add <strong>Run Shortcut</strong> → pick{" "}
+                  <strong>FinTrack Apple Pay</strong> (it automatically passes
+                  the Text above as Input). Tap <strong>Done</strong>!
+                </li>
+              </ul>
+            </div>
+          </li>
+        </ol>
+      </section>
+
       <div className="two-col-grid">
-        {/* Left Column: Step-by-step iOS Shortcut Guide */}
+        {/* Left Column: Webhook URL + Manual Fallback */}
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <section className="card">
             <div className="card-header">
-              <h2 className="card-title">1. Your Webhook Endpoint</h2>
+              <h2 className="card-title">Your Webhook Endpoint</h2>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -181,15 +343,11 @@ export function ApplePaySetupClient({
             <div className="code-box">
               <pre>{webhookUrl}</pre>
             </div>
-            <p className="field-hint" style={{ marginTop: 8, marginBottom: 0 }}>
-              Note: When deployed (e.g. on Vercel), your iPhone can reach this
-              HTTPS endpoint from anywhere over 4G/5G or Wi-Fi.
-            </p>
           </section>
 
           <section className="card">
             <div className="card-header">
-              <h2 className="card-title">2. Build the iPhone Automation</h2>
+              <h2 className="card-title">Manual iPhone Setup (Alternative)</h2>
               <Smartphone size={17} color="var(--accent)" />
             </div>
 
@@ -197,65 +355,27 @@ export function ApplePaySetupClient({
               <li className="step-item">
                 <span className="step-num">1</span>
                 <div className="step-body">
-                  Open the <strong>Shortcuts</strong> app on your iPhone, tap{" "}
-                  <strong>Automation</strong> → <strong>+</strong> →{" "}
-                  <strong>Transaction</strong> (Apple Wallet).
+                  <strong>Shortcuts → Automation → + → Transaction</strong> →
+                  select your Apple Pay card(s) →{" "}
+                  <strong>Run Immediately</strong> →{" "}
+                  <strong>New Blank Automation</strong>.
                 </div>
               </li>
               <li className="step-item">
                 <span className="step-num">2</span>
                 <div className="step-body">
-                  Select your Apple Pay card(s), choose{" "}
-                  <strong>Run Immediately</strong>, and tap{" "}
-                  <strong>New Blank Automation</strong>.
+                  Add <strong>List</strong> ({categoryMenuList}) →{" "}
+                  <strong>Choose from List</strong>.
                 </div>
               </li>
               <li className="step-item">
                 <span className="step-num">3</span>
                 <div className="step-body">
-                  Add action <strong>List</strong> with your categories:{" "}
-                  <strong>{categoryMenuList}</strong>. Then add{" "}
-                  <strong>Choose from List</strong> connected to that List
-                  (Prompt: <em>&ldquo;Category?&rdquo;</em>).
-                </div>
-              </li>
-              <li className="step-item">
-                <span className="step-num">4</span>
-                <div className="step-body">
-                  Add action <strong>Get Contents of URL</strong>:
-                  <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-                    <li>
-                      <strong>URL</strong>: paste your webhook URL above
-                    </li>
-                    <li>
-                      <strong>Method</strong>: <code>POST</code>
-                    </li>
-                    <li>
-                      <strong>Header</strong>: <code>Authorization</code> →{" "}
-                      <code>Bearer &lt;YOUR_API_KEY&gt;</code>
-                    </li>
-                    <li>
-                      <strong>Request Body (JSON)</strong>:
-                      <br />
-                      <code>amount</code> → Shortcut Input (<em>Amount</em>)
-                      <br />
-                      <code>merchant</code> → Shortcut Input (<em>Merchant</em>)
-                      <br />
-                      <code>card</code> → Shortcut Input (<em>Card or Pass</em>)
-                      <br />
-                      <code>category</code> → <em>Chosen Item</em>
-                    </li>
-                  </ul>
-                </div>
-              </li>
-              <li className="step-item">
-                <span className="step-num">5</span>
-                <div className="step-body">
-                  <em>(Optional banner)</em> Add{" "}
-                  <strong>Get Dictionary Value</strong> for key{" "}
-                  <code>notification</code> from <em>Contents of URL</em>, then{" "}
-                  <strong>Show Notification</strong> to confirm the logged RM
-                  amount and your new daily total.
+                  Add <strong>Get Contents of URL</strong> (<code>POST</code> to
+                  your webhook URL above, header{" "}
+                  <code>Authorization: Bearer &lt;KEY&gt;</code>, JSON body:{" "}
+                  <code>amount</code>, <code>merchant</code>, <code>card</code>,{" "}
+                  <code>category</code>).
                 </div>
               </li>
             </ol>

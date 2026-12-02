@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authenticateApiKey } from "@/lib/api-keys";
+import { parseRawApplePayInput } from "@/lib/apple-shortcut-generator";
 import { formatMyr } from "@/lib/money";
 import {
   getUserTodayTotalSen,
@@ -44,13 +45,8 @@ export async function GET(request: Request) {
  * POST /api/v1/transactions/apple-pay
  * Primary webhook called by an iPhone Apple Pay Transaction Shortcut.
  *
- * Accepts JSON (or form data) with:
- * - amount: required (number or string like "18.50" or "RM 18.50")
- * - merchant | name: optional merchant name from iOS Wallet Transaction
- * - category: optional chosen category ("Grocery", "Food", "Personal Spending", "Others")
- * - card | cardName | cardOrPass: optional Apple Pay card name
- * - note: optional note
- * - transactedAt | date: optional timestamp
+ * Accepts structured JSON ({ amount, merchant, card, category, note })
+ * OR compact Shortcut input ({ raw: "RM 18.50\nZus Coffee\nMaybank Visa", category }).
  */
 export async function POST(request: Request) {
   const auth = await authenticateApiKey(request);
@@ -99,11 +95,18 @@ export async function POST(request: Request) {
     );
   }
 
+  const rawParsed = parseRawApplePayInput(payload.raw);
+
   const result = await ingestApplePayTransaction({
     userId: auth.user.id,
-    amount: payload.amount,
-    merchant: payload.merchant ?? payload.name,
-    card: payload.card ?? payload.cardName ?? payload.card_name ?? payload.cardOrPass,
+    amount: payload.amount ?? rawParsed.amount,
+    merchant: payload.merchant ?? payload.name ?? rawParsed.merchant,
+    card:
+      payload.card ??
+      payload.cardName ??
+      payload.card_name ??
+      payload.cardOrPass ??
+      rawParsed.card,
     category: payload.category,
     note: payload.note,
     transactedAt: payload.transactedAt ?? payload.transacted_at ?? payload.date,

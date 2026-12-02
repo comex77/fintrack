@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { formatMyr, parseMyrAmountToSen } from "../money.ts";
 import { matchCategory, parseTransactedAt } from "../parsers.ts";
 import { formatDateKey, getDayRange, getWeekRange } from "../timezone.ts";
+import {
+  buildAppleShortcutPlist,
+  parseRawApplePayInput,
+} from "../apple-shortcut-generator.ts";
 
 describe("parseMyrAmountToSen", () => {
   it("parses plain numbers and numeric strings", () => {
@@ -84,5 +88,49 @@ describe("parseTransactedAt & timezone", () => {
     // 2026-12-02 is Wednesday -> Monday is 2026-11-30
     const week = getWeekRange(ms, "Asia/Kuala_Lumpur");
     assert.equal(week.start, Date.parse("2026-11-30T00:00:00+08:00"));
+  });
+});
+
+describe("Apple Shortcut generator & raw input parser", () => {
+  it("parses 3-line and pipe-separated Apple Pay text inputs", () => {
+    assert.deepEqual(
+      parseRawApplePayInput("RM 18.50\nZus Coffee\nMaybank Visa"),
+      {
+        amount: "RM 18.50",
+        merchant: "Zus Coffee",
+        card: "Maybank Visa",
+      }
+    );
+
+    assert.deepEqual(parseRawApplePayInput("34.80 | Jaya Grocer | CIMB"), {
+      amount: "34.80",
+      merchant: "Jaya Grocer",
+      card: "CIMB",
+    });
+
+    assert.deepEqual(parseRawApplePayInput("RM 12.00 at FamilyMart"), {
+      amount: "RM 12.00",
+      merchant: "FamilyMart",
+    });
+  });
+
+  it("builds a valid Apple Shortcuts XML plist with webhook, key, and categories", () => {
+    const xml = buildAppleShortcutPlist({
+      webhookUrl: "https://fintrack.vercel.app/api/v1/transactions/apple-pay",
+      apiKey: "ft_live_test123",
+      categories: ["Grocery", "Food", "Personal Spending", "Others"],
+    });
+
+    assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
+    assert.ok(xml.includes("<plist version=\"1.0\">"));
+    assert.ok(xml.includes("is.workflow.actions.list"));
+    assert.ok(xml.includes("is.workflow.actions.choosefromlist"));
+    assert.ok(xml.includes("is.workflow.actions.downloadurl"));
+    assert.ok(xml.includes("is.workflow.actions.getvalueforkey"));
+    assert.ok(xml.includes("is.workflow.actions.notification"));
+    assert.ok(xml.includes("https://fintrack.vercel.app/api/v1/transactions/apple-pay"));
+    assert.ok(xml.includes("Bearer ft_live_test123"));
+    assert.ok(xml.includes("ExtensionInput"));
+    assert.ok(xml.includes("Personal Spending"));
   });
 });

@@ -46,6 +46,19 @@ Because iOS Shortcuts pushes transactions over the internet whenever you tap App
 
 ## iPhone Apple Pay Shortcut Setup
 
+### Fastest Way (with a Mac)
+
+1. Open your live FinTrack app on your Mac → go to **Apple Pay Setup** → click **Generate & Download Shortcut** (downloads `FinTrack Apple Pay.unsigned.shortcut` pre-configured with your live URL, a fresh API key, and your active categories).
+2. Run this 1-line command in Mac **Terminal** and click **Add Shortcut** (iCloud syncs it to your iPhone automatically):
+   ```bash
+   plutil -convert binary1 ~/Downloads/"FinTrack Apple Pay.unsigned.shortcut" && shortcuts sign -m anyone -i ~/Downloads/"FinTrack Apple Pay.unsigned.shortcut" -o ~/Downloads/"FinTrack Apple Pay.shortcut" && open ~/Downloads/"FinTrack Apple Pay.shortcut"
+   ```
+3. On your **iPhone**, open **Shortcuts → Automation → + → Transaction** → pick your card(s) → **Run Immediately** → **New Blank Automation**:
+   - Add **Text** with 3 lines from *Shortcut Input*: Line 1 `Amount`, Line 2 `Merchant`, Line 3 `Card or Pass`.
+   - Add **Run Shortcut** → choose **FinTrack Apple Pay**. Tap **Done**!
+
+### Manual iPhone-Only Setup (Alternative)
+
 1. Open the iOS **Shortcuts** app → **Automation** → **+** → **Transaction** (Apple Wallet).
 2. Select your Apple Pay card(s), choose **Run Immediately**, and tap **New Blank Automation**.
 3. Add **List** with items: `Grocery`, `Food`, `Personal Spending`, `Others`.
