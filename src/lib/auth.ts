@@ -71,6 +71,26 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(keyBuf, derivedBuf);
 }
 
+/**
+ * Verifies the deployment's SESSION_SECRET (or optional PASSWORD_RESET_SECRET)
+ * so the owner can reset a forgotten password without configuring SMTP email.
+ */
+export function verifyAdminRecoverySecret(candidate: string): boolean {
+  const configured =
+    process.env.PASSWORD_RESET_SECRET?.trim() ||
+    process.env.SESSION_SECRET?.trim();
+  if (!configured || configured.length < 8) {
+    return false;
+  }
+
+  const expectedHash = crypto.createHash("sha256").update(configured).digest();
+  const actualHash = crypto
+    .createHash("sha256")
+    .update(candidate.trim())
+    .digest();
+  return crypto.timingSafeEqual(expectedHash, actualHash);
+}
+
 interface SessionPayload {
   uid: string;
   exp: number;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, Plus, RotateCcw, UserPlus, Users } from "lucide-react";
+import { Archive, Lock, Plus, RotateCcw, UserPlus, Users } from "lucide-react";
 import { AppShell } from "./AppShell";
 import {
   CATEGORY_COLOR_SWATCHES,
@@ -49,6 +49,37 @@ export function SettingsClient({
   const [memberError, setMemberError] = useState<string | null>(null);
   const [memberSuccess, setMemberSuccess] = useState<string | null>(null);
   const [savingMember, setSavingMember] = useState(false);
+
+  // Change Password form
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+  const [savingPw, setSavingPw] = useState(false);
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+    setSavingPw(true);
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPwError(data.error || "Could not update password.");
+      } else {
+        setPwSuccess("Password updated successfully.");
+        setCurrentPassword("");
+        setNewPassword("");
+      }
+    } finally {
+      setSavingPw(false);
+    }
+  }
 
   async function handleAddCategory(e: React.FormEvent) {
     e.preventDefault();
@@ -396,6 +427,66 @@ export function SettingsClient({
           )}
         </section>
       </div>
+
+      {/* Security / Change Password */}
+      <section className="card" style={{ marginTop: 20 }}>
+        <div className="card-header">
+          <h2 className="card-title">Change Password</h2>
+          <Lock size={16} color="var(--ink-muted)" />
+        </div>
+
+        <form onSubmit={handleChangePassword} className="form-stack">
+          {pwError && <p className="error-text">{pwError}</p>}
+          {pwSuccess && (
+            <div className="banner-success" style={{ marginBottom: 0 }}>
+              <span>{pwSuccess}</span>
+            </div>
+          )}
+
+          <div className="form-row">
+            <div className="field">
+              <label htmlFor="current-password" className="field-label">
+                Current Password
+              </label>
+              <input
+                id="current-password"
+                type="password"
+                className="input"
+                placeholder="Enter current password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="new-password" className="field-label">
+                New Password
+              </label>
+              <input
+                id="new-password"
+                type="password"
+                className="input"
+                placeholder="At least 6 characters"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                minLength={6}
+                required
+              />
+            </div>
+          </div>
+
+          <button
+            id="change-password-btn"
+            type="submit"
+            className="btn btn-secondary"
+            style={{ alignSelf: "flex-start" }}
+            disabled={savingPw}
+          >
+            {savingPw ? "Updating..." : "Update Password"}
+          </button>
+        </form>
+      </section>
     </AppShell>
   );
 }
