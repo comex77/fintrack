@@ -11,6 +11,14 @@ import {
   CreditCard,
 } from "lucide-react";
 
+export const RECOVERY_QUESTION_PRESETS = [
+  "What is your favorite food?",
+  "What city were you born in?",
+  "What was your first car or motorcycle?",
+  "What is your childhood nickname?",
+  "What is your mother's maiden name?",
+] as const;
+
 interface LoginFormProps {
   initialized: boolean;
   initialMode?: "login" | "setup";
@@ -25,10 +33,21 @@ export function LoginForm({
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "setup" | "reset">(initialMode);
 
-  // Shared & mode-specific form fields
+  // Shared & setup fields
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [setupQuestion, setSetupQuestion] = useState<string>(
+    RECOVERY_QUESTION_PRESETS[0]
+  );
+  const [setupAnswer, setSetupAnswer] = useState("");
+
+  // Reset fields
+  const [resetStep, setResetStep] = useState<"email" | "answer" | "secret">(
+    "email"
+  );
+  const [foundQuestion, setFoundQuestion] = useState<string | null>(null);
+  const [recoveryAnswer, setRecoveryAnswer] = useState("");
   const [recoverySecret, setRecoverySecret] = useState("");
   const [newPassword, setNewPassword] = useState("");
 
@@ -73,7 +92,13 @@ export function LoginForm({
       const res = await fetch("/api/auth/setup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          recoveryQuestion: setupQuestion,
+          recoveryAnswer: setupAnswer,
+        }),
       });
 
       const data = await res.json();
@@ -96,6 +121,36 @@ export function LoginForm({
     }
   }
 
+  async function handleLookupRecovery(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      const res = await fetch(
+        `/api/auth/reset-password?email=${encodeURIComponent(email.trim())}`
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not find that account.");
+        setLoading(false);
+        return;
+      }
+
+      if (data.hasRecoveryQuestion && data.recoveryQuestion) {
+        setFoundQuestion(data.recoveryQuestion);
+        setResetStep("answer");
+      } else {
+        setFoundQuestion(null);
+        setResetStep("secret");
+      }
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleReset(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -105,7 +160,11 @@ export function LoginForm({
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, recoverySecret, newPassword }),
+        body: JSON.stringify(
+          resetStep === "answer"
+            ? { email, recoveryAnswer, newPassword }
+            : { email, recoverySecret, newPassword }
+        ),
       });
 
       const data = await res.json();
@@ -189,7 +248,7 @@ export function LoginForm({
     );
   }
 
-  // Password Reset screen
+  // Phone-friendly Forgot Password screen
   if (mode === "reset") {
     return (
       <div className="auth-card">
@@ -199,83 +258,162 @@ export function LoginForm({
           </span>
           <h1 className="auth-title">Reset password</h1>
           <p className="auth-sub">
-            Paste your <strong>SESSION_SECRET</strong> from Vercel → Settings →
-            Environment Variables to set a new password.
+            {resetStep === "email"
+              ? "Enter your email to load your personal recovery question."
+              : resetStep === "answer"
+              ? "Answer your personal recovery question to set a new password right from your phone."
+              : "No recovery question set yet — use your Vercel SESSION_SECRET once, then set a recovery question in Settings."}
           </p>
         </div>
 
-        <form onSubmit={handleReset} className="form-stack">
-          {error && <p className="error-text">{error}</p>}
+        {resetStep === "email" ? (
+          <form onSubmit={handleLookupRecovery} className="form-stack">
+            {error && <p className="error-text">{error}</p>}
 
-          <div className="field">
-            <label htmlFor="reset-email" className="field-label">
-              Account Email
-            </label>
-            <input
-              id="reset-email"
-              type="email"
-              className="input"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              autoFocus
-            />
-          </div>
+            <div className="field">
+              <label htmlFor="reset-email" className="field-label">
+                Account Email
+              </label>
+              <input
+                id="reset-email"
+                type="email"
+                className="input"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoFocus
+              />
+            </div>
 
-          <div className="field">
-            <label htmlFor="reset-secret" className="field-label">
-              Recovery Secret (Vercel SESSION_SECRET)
-            </label>
-            <input
-              id="reset-secret"
-              type="password"
-              className="input mono"
-              placeholder="Paste SESSION_SECRET"
-              value={recoverySecret}
-              onChange={(e) => setRecoverySecret(e.target.value)}
-              required
-            />
-          </div>
+            <button
+              id="reset-next-btn"
+              type="submit"
+              className="btn btn-primary btn-full"
+              disabled={loading}
+              style={{ marginTop: 4 }}
+            >
+              {loading ? "Checking..." : "Continue"}
+            </button>
 
-          <div className="field">
-            <label htmlFor="reset-new-password" className="field-label">
-              New Password
-            </label>
-            <input
-              id="reset-new-password"
-              type="password"
-              className="input"
-              placeholder="At least 6 characters"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              minLength={6}
-              required
-            />
-          </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-full"
+              onClick={() => {
+                setMode("login");
+                setError(null);
+              }}
+            >
+              <ArrowLeft size={15} />
+              Back to Sign In
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleReset} className="form-stack">
+            {error && <p className="error-text">{error}</p>}
 
-          <button
-            id="reset-submit-btn"
-            type="submit"
-            className="btn btn-primary btn-full"
-            disabled={loading}
-            style={{ marginTop: 4 }}
-          >
-            {loading ? "Resetting..." : "Reset Password & Sign In"}
-          </button>
+            {resetStep === "answer" && foundQuestion ? (
+              <>
+                <div
+                  style={{
+                    background: "var(--bg-subtle)",
+                    borderRadius: "var(--radius-md)",
+                    padding: "12px 14px",
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: "var(--ink-primary)",
+                  }}
+                >
+                  {foundQuestion}
+                </div>
 
-          <button
-            type="button"
-            className="btn btn-ghost btn-full"
-            onClick={() => {
-              setMode("login");
-              setError(null);
-            }}
-          >
-            <ArrowLeft size={15} />
-            Back to Sign In
-          </button>
-        </form>
+                <div className="field">
+                  <label htmlFor="reset-answer" className="field-label">
+                    Your Answer
+                  </label>
+                  <input
+                    id="reset-answer"
+                    type="text"
+                    className="input"
+                    placeholder="Type your answer (not case-sensitive)"
+                    value={recoveryAnswer}
+                    onChange={(e) => setRecoveryAnswer(e.target.value)}
+                    required
+                    autoFocus
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="field">
+                <label htmlFor="reset-secret" className="field-label">
+                  Backup Secret (Vercel SESSION_SECRET)
+                </label>
+                <input
+                  id="reset-secret"
+                  type="password"
+                  className="input mono"
+                  placeholder="Paste SESSION_SECRET"
+                  value={recoverySecret}
+                  onChange={(e) => setRecoverySecret(e.target.value)}
+                  required
+                  autoFocus
+                />
+              </div>
+            )}
+
+            <div className="field">
+              <label htmlFor="reset-new-password" className="field-label">
+                New Password
+              </label>
+              <input
+                id="reset-new-password"
+                type="password"
+                className="input"
+                placeholder="At least 6 characters"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                minLength={6}
+                required
+              />
+            </div>
+
+            <button
+              id="reset-submit-btn"
+              type="submit"
+              className="btn btn-primary btn-full"
+              disabled={loading}
+              style={{ marginTop: 4 }}
+            >
+              {loading ? "Resetting..." : "Reset Password & Sign In"}
+            </button>
+
+            {resetStep === "answer" && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-full btn-sm"
+                onClick={() => {
+                  setResetStep("secret");
+                  setError(null);
+                }}
+              >
+                Forgot your answer? Use Vercel secret instead
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-full btn-sm"
+              onClick={() => {
+                setResetStep("email");
+                setMode("login");
+                setError(null);
+              }}
+            >
+              <ArrowLeft size={15} />
+              Back to Sign In
+            </button>
+          </form>
+        )}
       </div>
     );
   }
@@ -408,6 +546,7 @@ export function LoginForm({
             className="btn btn-ghost btn-full btn-sm"
             onClick={() => {
               setMode("reset");
+              setResetStep("email");
               setError(null);
             }}
           >
@@ -481,6 +620,40 @@ export function LoginForm({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               minLength={6}
+              required
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="setup-question" className="field-label">
+              Password Recovery Question (for phone resets)
+            </label>
+            <select
+              id="setup-question"
+              className="select"
+              value={setupQuestion}
+              onChange={(e) => setSetupQuestion(e.target.value)}
+            >
+              {RECOVERY_QUESTION_PRESETS.map((q) => (
+                <option key={q} value={q}>
+                  {q}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="setup-answer" className="field-label">
+              Recovery Answer
+            </label>
+            <input
+              id="setup-answer"
+              type="text"
+              className="input"
+              placeholder="Something easy for you to remember"
+              value={setupAnswer}
+              onChange={(e) => setSetupAnswer(e.target.value)}
+              minLength={2}
               required
             />
           </div>

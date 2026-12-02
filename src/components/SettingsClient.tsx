@@ -1,13 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, Lock, Plus, RotateCcw, UserPlus, Users } from "lucide-react";
+import {
+  Archive,
+  Lock,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { AppShell } from "./AppShell";
 import {
   CATEGORY_COLOR_SWATCHES,
   CATEGORY_ICON_OPTIONS,
   CategoryIcon,
 } from "./CategoryIcon";
+import { RECOVERY_QUESTION_PRESETS } from "./LoginForm";
 import type { CategoryOption } from "./TransactionModal";
 import type { SessionUser } from "@/lib/auth";
 
@@ -24,12 +33,14 @@ interface SettingsClientProps {
   user: SessionUser;
   initialCategories: CategoryOption[];
   initialMembers: HouseholdMemberRow[];
+  initialRecoveryQuestion: string | null;
 }
 
 export function SettingsClient({
   user,
   initialCategories,
   initialMembers,
+  initialRecoveryQuestion,
 }: SettingsClientProps) {
   const [categories, setCategories] =
     useState<CategoryOption[]>(initialCategories);
@@ -56,6 +67,48 @@ export function SettingsClient({
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState<string | null>(null);
   const [savingPw, setSavingPw] = useState(false);
+
+  // Phone Recovery Question form
+  const [savedQuestion, setSavedQuestion] = useState<string | null>(
+    initialRecoveryQuestion
+  );
+  const [recQuestion, setRecQuestion] = useState<string>(
+    initialRecoveryQuestion || RECOVERY_QUESTION_PRESETS[0]
+  );
+  const [recAnswer, setRecAnswer] = useState("");
+  const [recPassword, setRecPassword] = useState("");
+  const [recError, setRecError] = useState<string | null>(null);
+  const [recSuccess, setRecSuccess] = useState<string | null>(null);
+  const [savingRec, setSavingRec] = useState(false);
+
+  async function handleSaveRecovery(e: React.FormEvent) {
+    e.preventDefault();
+    setRecError(null);
+    setRecSuccess(null);
+    setSavingRec(true);
+    try {
+      const res = await fetch("/api/auth/recovery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: recPassword,
+          recoveryQuestion: recQuestion,
+          recoveryAnswer: recAnswer,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setRecError(data.error || "Could not save recovery question.");
+      } else {
+        setSavedQuestion(data.recoveryQuestion);
+        setRecSuccess("Recovery question saved! You can now reset your password directly on your phone.");
+        setRecAnswer("");
+        setRecPassword("");
+      }
+    } finally {
+      setSavingRec(false);
+    }
+  }
 
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
@@ -428,22 +481,108 @@ export function SettingsClient({
         </section>
       </div>
 
-      {/* Security / Change Password */}
-      <section className="card" style={{ marginTop: 20 }}>
-        <div className="card-header">
-          <h2 className="card-title">Change Password</h2>
-          <Lock size={16} color="var(--ink-muted)" />
-        </div>
+      {/* Security: Phone Recovery Question + Change Password */}
+      <div className="two-col-grid" style={{ marginTop: 20 }}>
+        <section className="card">
+          <div className="card-header">
+            <h2 className="card-title">Phone Password Recovery</h2>
+            <ShieldCheck size={16} color="var(--accent)" />
+          </div>
 
-        <form onSubmit={handleChangePassword} className="form-stack">
-          {pwError && <p className="error-text">{pwError}</p>}
-          {pwSuccess && (
-            <div className="banner-success" style={{ marginBottom: 0 }}>
-              <span>{pwSuccess}</span>
+          <p className="field-hint" style={{ marginTop: 0, marginBottom: 14 }}>
+            {savedQuestion ? (
+              <>
+                Active question: <strong>{savedQuestion}</strong>. Reset your
+                password anytime directly on your phone without Vercel.
+              </>
+            ) : (
+              "Set a personal question and answer so you can reset a forgotten password directly on your phone."
+            )}
+          </p>
+
+          <form onSubmit={handleSaveRecovery} className="form-stack">
+            {recError && <p className="error-text">{recError}</p>}
+            {recSuccess && (
+              <div className="banner-success" style={{ marginBottom: 0 }}>
+                <span>{recSuccess}</span>
+              </div>
+            )}
+
+            <div className="field">
+              <label htmlFor="settings-rec-question" className="field-label">
+                Recovery Question
+              </label>
+              <select
+                id="settings-rec-question"
+                className="select"
+                value={recQuestion}
+                onChange={(e) => setRecQuestion(e.target.value)}
+              >
+                {RECOVERY_QUESTION_PRESETS.map((q) => (
+                  <option key={q} value={q}>
+                    {q}
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
 
-          <div className="form-row">
+            <div className="field">
+              <label htmlFor="settings-rec-answer" className="field-label">
+                Recovery Answer
+              </label>
+              <input
+                id="settings-rec-answer"
+                type="text"
+                className="input"
+                placeholder="Type an answer you'll remember"
+                value={recAnswer}
+                onChange={(e) => setRecAnswer(e.target.value)}
+                minLength={2}
+                required
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="settings-rec-password" className="field-label">
+                Confirm Current Password
+              </label>
+              <input
+                id="settings-rec-password"
+                type="password"
+                className="input"
+                placeholder="Enter current password"
+                value={recPassword}
+                onChange={(e) => setRecPassword(e.target.value)}
+                required
+              />
+            </div>
+
+            <button
+              id="save-recovery-btn"
+              type="submit"
+              className="btn btn-primary btn-sm"
+              style={{ alignSelf: "flex-start" }}
+              disabled={savingRec}
+            >
+              {savingRec ? "Saving..." : "Save Recovery Question"}
+            </button>
+          </form>
+        </section>
+
+        <section className="card">
+          <div className="card-header">
+            <h2 className="card-title">Change Password</h2>
+            <Lock size={16} color="var(--ink-muted)" />
+          </div>
+
+          <form onSubmit={handleChangePassword} className="form-stack">
+            {pwError && <p className="error-text">{pwError}</p>}
+            {pwSuccess && (
+              <div className="banner-success" style={{ marginBottom: 0 }}>
+                <span>{pwSuccess}</span>
+              </div>
+            )}
+
             <div className="field">
               <label htmlFor="current-password" className="field-label">
                 Current Password
@@ -474,19 +613,19 @@ export function SettingsClient({
                 required
               />
             </div>
-          </div>
 
-          <button
-            id="change-password-btn"
-            type="submit"
-            className="btn btn-secondary"
-            style={{ alignSelf: "flex-start" }}
-            disabled={savingPw}
-          >
-            {savingPw ? "Updating..." : "Update Password"}
-          </button>
-        </form>
-      </section>
+            <button
+              id="change-password-btn"
+              type="submit"
+              className="btn btn-secondary btn-sm"
+              style={{ alignSelf: "flex-start" }}
+              disabled={savingPw}
+            >
+              {savingPw ? "Updating..." : "Update Password"}
+            </button>
+          </form>
+        </section>
+      </div>
     </AppShell>
   );
 }

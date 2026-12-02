@@ -11,7 +11,7 @@ export default async function SettingsPage() {
   const user = await requirePageAuth();
   await ensureDbReady();
 
-  const [categories, memberRows] = await Promise.all([
+  const [categories, memberRows, meRow] = await Promise.all([
     listCategories(true),
     db
       .select({
@@ -26,6 +26,13 @@ export default async function SettingsPage() {
       .leftJoin(transactions, eq(users.id, transactions.userId))
       .groupBy(users.id)
       .orderBy(asc(users.createdAt)),
+    db
+      .select({
+        recoveryQuestion: users.recoveryQuestion,
+      })
+      .from(users)
+      .where(eq(users.id, user.id))
+      .limit(1),
   ]);
 
   const members = memberRows.map((m) => ({
@@ -38,6 +45,7 @@ export default async function SettingsPage() {
       user={user}
       initialCategories={categories}
       initialMembers={members}
+      initialRecoveryQuestion={meRow[0]?.recoveryQuestion ?? null}
     />
   );
 }

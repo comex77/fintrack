@@ -5,6 +5,8 @@ export const users = sqliteTable("users", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  recoveryQuestion: text("recovery_question"),
+  recoveryAnswerHash: text("recovery_answer_hash"),
   role: text("role", { enum: ["owner", "member"] }).notNull().default("owner"),
   createdAt: integer("created_at").notNull(),
 });

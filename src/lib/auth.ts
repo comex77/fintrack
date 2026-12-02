@@ -71,9 +71,24 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(keyBuf, derivedBuf);
 }
 
+function normalizeRecoveryAnswer(answer: string): string {
+  return answer.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export function hashRecoveryAnswer(answer: string): string {
+  return hashPassword(normalizeRecoveryAnswer(answer));
+}
+
+export function verifyRecoveryAnswer(
+  answer: string,
+  storedHash: string
+): boolean {
+  return verifyPassword(normalizeRecoveryAnswer(answer), storedHash);
+}
+
 /**
  * Verifies the deployment's SESSION_SECRET (or optional PASSWORD_RESET_SECRET)
- * so the owner can reset a forgotten password without configuring SMTP email.
+ * as a last-resort backup if a user forgets their recovery answer.
  */
 export function verifyAdminRecoverySecret(candidate: string): boolean {
   const configured =

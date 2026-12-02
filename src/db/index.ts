@@ -120,6 +120,8 @@ async function bootstrapDatabase(): Promise<void> {
         name TEXT NOT NULL,
         email TEXT NOT NULL UNIQUE,
         password_hash TEXT NOT NULL,
+        recovery_question TEXT,
+        recovery_answer_hash TEXT,
         role TEXT NOT NULL DEFAULT 'owner',
         created_at INTEGER NOT NULL
       )`,
@@ -166,6 +168,18 @@ async function bootstrapDatabase(): Promise<void> {
     ],
     "write"
   );
+
+  // Safe idempotent migration for existing Turso/SQLite databases
+  for (const alterSql of [
+    "ALTER TABLE users ADD COLUMN recovery_question TEXT",
+    "ALTER TABLE users ADD COLUMN recovery_answer_hash TEXT",
+  ]) {
+    try {
+      await client.execute(alterSql);
+    } catch {
+      // Column already exists
+    }
+  }
 
   const existing = await client.execute("SELECT COUNT(*) as count FROM categories");
   const count = Number(existing.rows[0]?.count ?? 0);

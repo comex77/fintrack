@@ -6,6 +6,7 @@ import { users } from "@/db/schema";
 import {
   hasAnyUsers,
   hashPassword,
+  hashRecoveryAnswer,
   setSessionCookie,
 } from "@/lib/auth";
 import { createUserApiKey } from "@/lib/api-keys";
@@ -17,6 +18,8 @@ const setupSchema = z.object({
     .string()
     .min(6, "Password must be at least 6 characters")
     .max(128),
+  recoveryQuestion: z.string().trim().max(140).optional(),
+  recoveryAnswer: z.string().trim().max(120).optional(),
 });
 
 export async function POST(request: Request) {
@@ -43,18 +46,25 @@ export async function POST(request: Request) {
     const now = Date.now();
     const email = parsed.data.email.toLowerCase();
 
+    const hasRecovery =
+      Boolean(parsed.data.recoveryQuestion) &&
+      Boolean(parsed.data.recoveryAnswer);
+
     await db.insert(users).values({
       id,
       name: parsed.data.name,
       email,
       passwordHash: hashPassword(parsed.data.password),
+      recoveryQuestion: hasRecovery ? parsed.data.recoveryQuestion! : null,
+      recoveryAnswerHash: hasRecovery
+        ? hashRecoveryAnswer(parsed.data.recoveryAnswer!)
+        : null,
       role: "owner",
       createdAt: now,
     });
 
     await setSessionCookie(id);
 
-    // Pre-generate the user's first Apple Pay Shortcut API key so setup is effortless
     const initialApiKey = await createUserApiKey(id, "My iPhone Apple Pay");
 
     return NextResponse.json(
