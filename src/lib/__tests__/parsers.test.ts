@@ -5,6 +5,7 @@ import { matchCategory, parseTransactedAt } from "../parsers.ts";
 import { formatDateKey, getDayRange, getWeekRange } from "../timezone.ts";
 import {
   buildAppleShortcutPlist,
+  buildShareableTemplateShortcutPlist,
   parseRawApplePayInput,
 } from "../apple-shortcut-generator.ts";
 
@@ -132,5 +133,18 @@ describe("Apple Shortcut generator & raw input parser", () => {
     assert.ok(xml.includes("Bearer ft_live_test123"));
     assert.ok(xml.includes("ExtensionInput"));
     assert.ok(xml.includes("Personal Spending"));
+  });
+
+  it("builds a secret-free shareable template plist with Import Questions", () => {
+    const xml = buildShareableTemplateShortcutPlist({
+      webhookUrl: "https://fintrack.vercel.app/api/v1/transactions/apple-pay",
+      categories: ["Grocery", "Food", "Personal Spending", "Others"],
+    });
+
+    assert.ok(xml.includes("WFWorkflowImportQuestions"));
+    assert.ok(xml.includes("WFTextActionText"));
+    assert.ok(xml.includes("is.workflow.actions.gettext"));
+    assert.ok(!xml.includes("ft_live_"));
+    assert.ok(xml.includes("Bearer "));
   });
 });

@@ -223,6 +223,163 @@ export function buildAppleShortcutPlist(
 }
 
 /**
+ * Generates a reusable, secret-free template `.shortcut` XML plist using
+ * Apple's native WFWorkflowImportQuestions. When signed once on Mac and
+ * published inside FinTrack, anyone (you or your wife) can tap to install on
+ * iPhone and iOS will prompt them to paste their own personal API key.
+ */
+export function buildShareableTemplateShortcutPlist(options: {
+  webhookUrl: string;
+  categories: string[];
+}): string {
+  const keyTextUuid = crypto.randomUUID().toUpperCase();
+  const listUuid = crypto.randomUUID().toUpperCase();
+  const chooseUuid = crypto.randomUUID().toUpperCase();
+  const httpUuid = crypto.randomUUID().toUpperCase();
+  const dictValUuid = crypto.randomUUID().toUpperCase();
+  const notifUuid = crypto.randomUUID().toUpperCase();
+
+  const categoryList =
+    options.categories.length > 0
+      ? options.categories
+      : ["Grocery", "Food", "Personal Spending", "Others"];
+
+  const OBJ_PLACEHOLDER = "\uFFFC";
+
+  const root = {
+    WFWorkflowMinimumClientVersion: 900,
+    WFWorkflowMinimumClientVersionString: "900",
+    WFWorkflowClientVersion: "2302.0.4",
+    WFWorkflowHasShortcutInputVariables: true,
+    WFWorkflowIcon: {
+      WFWorkflowIconStartColor: 4292093695,
+      WFWorkflowIconGlyphNumber: 59511,
+    },
+    WFWorkflowTypes: ["NCWidget", "WatchKit"],
+    WFWorkflowInputContentItemClasses: [
+      "WFStringContentItem",
+      "WFDictionaryContentItem",
+      "WFGenericFileContentItem",
+    ],
+    WFWorkflowImportQuestions: [
+      {
+        ActionIndex: 0,
+        Category: "Parameter",
+        DefaultValue: "",
+        ParameterKey: "WFTextActionText",
+        Text: "Paste your personal FinTrack API Key (from Apple Pay Setup → Copy API Key)",
+      },
+    ],
+    WFWorkflowActions: [
+      {
+        WFWorkflowActionIdentifier: "is.workflow.actions.gettext",
+        WFWorkflowActionParameters: {
+          UUID: keyTextUuid,
+          CustomOutputName: "API_KEY",
+          WFTextActionText: "",
+        },
+      },
+      {
+        WFWorkflowActionIdentifier: "is.workflow.actions.list",
+        WFWorkflowActionParameters: {
+          UUID: listUuid,
+          WFItems: categoryList,
+        },
+      },
+      {
+        WFWorkflowActionIdentifier: "is.workflow.actions.choosefromlist",
+        WFWorkflowActionParameters: {
+          UUID: chooseUuid,
+          WFChooseFromListActionPrompt: "Category for this expense?",
+          WFInput: outputRef(listUuid, "List"),
+        },
+      },
+      {
+        WFWorkflowActionIdentifier: "is.workflow.actions.downloadurl",
+        WFWorkflowActionParameters: {
+          UUID: httpUuid,
+          WFURL: options.webhookUrl,
+          WFHTTPMethod: "POST",
+          ShowHeaders: true,
+          WFHTTPHeaders: {
+            Value: {
+              WFDictionaryFieldValueItems: [
+                dictStringItem(
+                  "Authorization",
+                  tokenString(`Bearer ${OBJ_PLACEHOLDER}`, {
+                    "{7, 1}": {
+                      OutputUUID: keyTextUuid,
+                      OutputName: "API_KEY",
+                      Type: "ActionOutput",
+                    },
+                  })
+                ),
+              ],
+            },
+            WFSerializationType: "WFDictionaryFieldValue",
+          },
+          WFHTTPBodyType: "JSON",
+          WFJSONValues: {
+            Value: {
+              WFDictionaryFieldValueItems: [
+                dictStringItem(
+                  "raw",
+                  tokenString(OBJ_PLACEHOLDER, {
+                    "{0, 1}": { Type: "ExtensionInput" },
+                  })
+                ),
+                dictStringItem(
+                  "category",
+                  tokenString(OBJ_PLACEHOLDER, {
+                    "{0, 1}": {
+                      OutputUUID: chooseUuid,
+                      OutputName: "Chosen Item",
+                      Type: "ActionOutput",
+                    },
+                  })
+                ),
+              ],
+            },
+            WFSerializationType: "WFDictionaryFieldValue",
+          },
+        },
+      },
+      {
+        WFWorkflowActionIdentifier: "is.workflow.actions.getvalueforkey",
+        WFWorkflowActionParameters: {
+          UUID: dictValUuid,
+          WFDictionaryKey: "notification",
+          WFInput: outputRef(httpUuid, "Contents of URL"),
+        },
+      },
+      {
+        WFWorkflowActionIdentifier: "is.workflow.actions.notification",
+        WFWorkflowActionParameters: {
+          UUID: notifUuid,
+          WFNotificationActionTitle: "FinTrack",
+          WFNotificationActionBody: tokenString(OBJ_PLACEHOLDER, {
+            "{0, 1}": {
+              OutputUUID: dictValUuid,
+              OutputName: "Dictionary Value",
+              Type: "ActionOutput",
+            },
+          }),
+        },
+      },
+    ],
+  };
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    plistValue(root, 0),
+    "</plist>",
+    "",
+  ].join("\n");
+}
+
+/**
  * Parses a compact multi-line or pipe-delimited string sent by the generated
  * FinTrack Apple Shortcut (e.g. "RM 18.50\nZus Coffee\nMaybank Visa").
  */

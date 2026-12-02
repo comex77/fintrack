@@ -66,7 +66,14 @@ export const apiKeys = sqliteTable(
   (table) => [index("idx_api_keys_user").on(table.userId)]
 );
 
+export const appSettings = sqliteTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
 export type ApiKey = typeof apiKeys.$inferSelect;
+export type AppSetting = typeof appSettings.$inferSelect;

@@ -165,6 +165,11 @@ async function bootstrapDatabase(): Promise<void> {
       )`,
       `CREATE INDEX IF NOT EXISTS idx_api_keys_user
         ON api_keys(user_id)`,
+      `CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )`,
     ],
     "write"
   );
