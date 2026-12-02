@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { cookies } from "next/headers";
-import { count, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, ensureDbReady } from "@/db";
 import { users } from "@/db/schema";
 
@@ -185,8 +185,8 @@ export async function clearSessionCookie(): Promise<void> {
 
 export async function hasAnyUsers(): Promise<boolean> {
   await ensureDbReady();
-  const rows = await db.select({ value: count() }).from(users);
-  return Number(rows[0]?.value ?? 0) > 0;
+  const rows = await db.select({ id: users.id }).from(users).limit(1);
+  return rows.length > 0;
 }
 
 export async function getCurrentUser(): Promise<SessionUser | null> {
