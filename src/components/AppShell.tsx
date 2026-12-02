@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  CreditCard,
   LayoutDashboard,
   ListOrdered,
   LogOut,
@@ -53,8 +52,19 @@ export function AppShell({ user, onQuickAdd, children }: AppShellProps) {
       {/* Desktop Sidebar */}
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand-row">
-          <span className="brand-mark" aria-hidden="true">
-            <CreditCard size={18} strokeWidth={2.2} />
+          <span
+            className="brand-mark"
+            style={{ overflow: "hidden", padding: 0 }}
+            aria-hidden="true"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon-192.png"
+              alt="FinTrack"
+              width={34}
+              height={34}
+              style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
+            />
           </span>
           <div className="brand-text">
             <span className="brand-name">FinTrack</span>
@@ -132,9 +142,22 @@ export function AppShell({ user, onQuickAdd, children }: AppShellProps) {
           <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
             <span
               className="brand-mark"
-              style={{ width: 30, height: 30, borderRadius: 8 }}
+              style={{
+                width: 30,
+                height: 30,
+                borderRadius: 8,
+                overflow: "hidden",
+                padding: 0,
+              }}
             >
-              <CreditCard size={15} strokeWidth={2.2} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icon-192.png"
+                alt="FinTrack"
+                width={30}
+                height={30}
+                style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
+              />
             </span>
             <span className="brand-name">FinTrack</span>
           </div>

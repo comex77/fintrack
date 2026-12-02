@@ -5,6 +5,8 @@ All notable changes to **FinTrack** are documented in this file.
 ## [0.1.0] - 2026-12-02
 
 ### Added
+- **Custom FinTrackzilla App Icon**
+  - Added full-bleed Godzilla + NFC contactless card icon across iOS Home Screen (`apple-touch-icon.png` / `src/app/apple-icon.png`), PWA manifest (`icon-192.png`, `icon-512.png`), multi-size `favicon.ico`, sidebar/header brand marks, and login screen.
 - **Core MYR Daily Finance Tracker** (`154c63e`)
   - Next.js (App Router, TypeScript) mobile-first PWA with bespoke Vanilla CSS design system and Malaysia Time (`Asia/Kuala_Lumpur`) daily, weekly, and monthly rollups strictly in **MYR (`RM`)**.
   - Drizzle ORM + `@libsql/client` supporting zero-setup local SQLite and **Turso Cloud** on Vercel (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, plus standard aliases) with automatic schema bootstrap and default categories (**Grocery**, **Food**, **Personal Spending**, **Others**).

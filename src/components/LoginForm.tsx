@@ -8,8 +8,26 @@ import {
   ArrowRight,
   Check,
   Copy,
-  CreditCard,
 } from "lucide-react";
+
+function BrandIcon() {
+  return (
+    <span
+      className="brand-mark"
+      style={{ width: 42, height: 42, borderRadius: 12, overflow: "hidden", padding: 0 }}
+      aria-hidden="true"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/icon-192.png"
+        alt="FinTrack"
+        width={42}
+        height={42}
+        style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }}
+      />
+    </span>
+  );
+}
 
 export const RECOVERY_QUESTION_PRESETS = [
   "What is your favorite food?",
@@ -194,9 +212,7 @@ export function LoginForm({
     return (
       <div className="auth-card">
         <div className="auth-header">
-          <span className="brand-mark">
-            <CreditCard size={18} strokeWidth={2.2} />
-          </span>
+          <BrandIcon />
           <h1 className="auth-title">You&apos;re all set</h1>
           <p className="auth-sub">
             Your MYR ledger is ready with Grocery, Food, Personal Spending, and
@@ -253,9 +269,7 @@ export function LoginForm({
     return (
       <div className="auth-card">
         <div className="auth-header">
-          <span className="brand-mark">
-            <CreditCard size={18} strokeWidth={2.2} />
-          </span>
+          <BrandIcon />
           <h1 className="auth-title">Reset password</h1>
           <p className="auth-sub">
             {resetStep === "email"
@@ -421,9 +435,7 @@ export function LoginForm({
   return (
     <div className="auth-card">
       <div className="auth-header">
-        <span className="brand-mark">
-          <CreditCard size={18} strokeWidth={2.2} />
-        </span>
+        <BrandIcon />
         <h1 className="auth-title">
           {mode === "login" ? "Sign in to FinTrack" : "First-time setup"}
         </h1>
