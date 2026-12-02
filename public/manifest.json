@@ -1,0 +1,16 @@
+{
+  "name": "FinTrack — Daily MYR Spending Tracker",
+  "short_name": "FinTrack",
+  "description": "Instant Apple Pay & daily MYR expense tracker powered by Apple Shortcuts.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F5F0",
+  "theme_color": "#0D5C48",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

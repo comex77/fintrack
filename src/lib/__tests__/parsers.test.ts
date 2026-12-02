@@ -1,0 +1,88 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { formatMyr, parseMyrAmountToSen } from "../money.ts";
+import { matchCategory, parseTransactedAt } from "../parsers.ts";
+import { formatDateKey, getDayRange, getWeekRange } from "../timezone.ts";
+
+describe("parseMyrAmountToSen", () => {
+  it("parses plain numbers and numeric strings", () => {
+    assert.equal(parseMyrAmountToSen(12.5), 1250);
+    assert.equal(parseMyrAmountToSen("18.90"), 1890);
+    assert.equal(parseMyrAmountToSen("1,234.56"), 123456);
+    assert.equal(parseMyrAmountToSen(5), 500);
+  });
+
+  it("parses MYR and RM formatted Apple Shortcuts strings", () => {
+    assert.equal(parseMyrAmountToSen("RM 12.50"), 1250);
+    assert.equal(parseMyrAmountToSen("RM12.50"), 1250);
+    assert.equal(parseMyrAmountToSen("MYR 88.40"), 8840);
+    assert.equal(parseMyrAmountToSen("MYR 1,450.00"), 145000);
+    assert.equal(parseMyrAmountToSen("rm 4.9"), 490);
+  });
+
+  it("rejects zero, negative, empty, or invalid inputs", () => {
+    assert.equal(parseMyrAmountToSen(0), null);
+    assert.equal(parseMyrAmountToSen(-10), null);
+    assert.equal(parseMyrAmountToSen("-RM 10.00"), null);
+    assert.equal(parseMyrAmountToSen(""), null);
+    assert.equal(parseMyrAmountToSen("abc"), null);
+    assert.equal(parseMyrAmountToSen(null), null);
+  });
+});
+
+describe("formatMyr", () => {
+  it("formats sen values with RM prefix and two decimals", () => {
+    assert.equal(formatMyr(0), "RM 0.00");
+    assert.equal(formatMyr(1250), "RM 12.50");
+    assert.equal(formatMyr(123456), "RM 1,234.56");
+  });
+});
+
+describe("matchCategory", () => {
+  const cats = [
+    { id: "1", name: "Grocery", isArchived: 0 },
+    { id: "2", name: "Food", isArchived: 0 },
+    { id: "3", name: "Personal Spending", isArchived: 0 },
+    { id: "4", name: "Others", isArchived: 0 },
+  ];
+
+  it("matches case-insensitively and ignores emojis", () => {
+    assert.equal(matchCategory("Grocery", cats)?.id, "1");
+    assert.equal(matchCategory("grocery", cats)?.id, "1");
+    assert.equal(matchCategory("🛒 Grocery", cats)?.id, "1");
+    assert.equal(matchCategory("🍜 Food", cats)?.id, "2");
+  });
+
+  it("matches plurals and prefix shorthand", () => {
+    assert.equal(matchCategory("Groceries", cats)?.id, "1");
+    assert.equal(matchCategory("Personal", cats)?.id, "3");
+    assert.equal(matchCategory("Other", cats)?.id, "4");
+  });
+
+  it("returns null for empty or unknown values", () => {
+    assert.equal(matchCategory("", cats), null);
+    assert.equal(matchCategory("Uncategorized", cats), null);
+    assert.equal(matchCategory("RandomXYZ", cats), null);
+  });
+});
+
+describe("parseTransactedAt & timezone", () => {
+  it("parses ISO strings and epoch timestamps", () => {
+    const iso = "2026-12-02T10:30:00+08:00";
+    assert.equal(parseTransactedAt(iso), Date.parse(iso));
+    assert.equal(parseTransactedAt(1700000000), 1700000000000);
+  });
+
+  it("computes MYT day and week windows accurately", () => {
+    // 2026-12-02 01:30 MYT is 2026-12-01 17:30 UTC
+    const ms = Date.parse("2026-12-02T01:30:00+08:00");
+    assert.equal(formatDateKey(ms, "Asia/Kuala_Lumpur"), "2026-12-02");
+    const day = getDayRange(ms, "Asia/Kuala_Lumpur");
+    assert.equal(day.start, Date.parse("2026-12-02T00:00:00+08:00"));
+    assert.equal(day.end, Date.parse("2026-12-02T23:59:59.999+08:00"));
+
+    // 2026-12-02 is Wednesday -> Monday is 2026-11-30
+    const week = getWeekRange(ms, "Asia/Kuala_Lumpur");
+    assert.equal(week.start, Date.parse("2026-11-30T00:00:00+08:00"));
+  });
+});
