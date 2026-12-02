@@ -32,10 +32,37 @@ export const DEFAULT_CATEGORIES = [
   },
 ] as const;
 
+function getConfiguredRemoteUrl(): string | null {
+  const candidates = [
+    process.env.TURSO_DATABASE_URL,
+    process.env.DATABASE_URL,
+    process.env.TURSO_DB_URL,
+    process.env.LIBSQL_URL,
+  ];
+  for (const c of candidates) {
+    const trimmed = c?.trim();
+    if (trimmed) return trimmed;
+  }
+  return null;
+}
+
+export function getDatabaseStatus(): {
+  storage: "turso" | "local";
+  isEphemeralOnVercel: boolean;
+} {
+  const raw = getConfiguredRemoteUrl();
+  const isRemote = Boolean(
+    raw && /^(libsql|https?|wss?):\/\//i.test(raw)
+  );
+  const isVercel = Boolean(process.env.VERCEL);
+  return {
+    storage: isRemote ? "turso" : "local",
+    isEphemeralOnVercel: isVercel && !isRemote,
+  };
+}
+
 function resolveDatabaseUrl(): string {
-  const raw =
-    process.env.TURSO_DATABASE_URL?.trim() ||
-    process.env.DATABASE_URL?.trim();
+  const raw = getConfiguredRemoteUrl();
   if (raw) {
     if (raw.startsWith("file:")) {
       const filePath = raw.slice("file:".length);
@@ -49,7 +76,10 @@ function resolveDatabaseUrl(): string {
     return raw;
   }
 
-  const defaultPath = path.resolve(process.cwd(), "data/fintrack.db");
+  // On Vercel without Turso connected, /var/task is read-only; fall back to /tmp so the warning page can still render
+  const defaultPath = process.env.VERCEL
+    ? "/tmp/fintrack.db"
+    : path.resolve(process.cwd(), "data/fintrack.db");
   fs.mkdirSync(path.dirname(defaultPath), { recursive: true });
   return `file:${defaultPath}`;
 }
@@ -58,6 +88,8 @@ function resolveAuthToken(): string | undefined {
   return (
     process.env.TURSO_AUTH_TOKEN?.trim() ||
     process.env.DATABASE_AUTH_TOKEN?.trim() ||
+    process.env.TURSO_DB_AUTH_TOKEN?.trim() ||
+    process.env.LIBSQL_AUTH_TOKEN?.trim() ||
     undefined
   );
 }
