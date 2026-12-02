@@ -1392,3 +1392,78 @@ textarea {
     padding: 22px 18px 28px;
   }
 }
+
+/* ==========================================================================
+   Clean Collapsible Advanced Drawer (Apple Pay Setup)
+   ========================================================================== */
+
+.setup-step-block {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.setup-step-block:first-of-type {
+  padding-top: 4px;
+}
+
+.setup-step-block:last-of-type {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.setup-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.setup-step-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.setup-step-content {
+  padding-left: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.drawer-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  margin-top: 20px;
+  overflow: hidden;
+}
+
+.drawer-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  transition: background-color 140ms ease;
+}
+
+.drawer-trigger:hover {
+  background: var(--bg-hover);
+}
+
+.drawer-body {
+  padding: 0 22px 22px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 18px;
+}
+
