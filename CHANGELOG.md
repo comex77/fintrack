@@ -2,6 +2,16 @@
 
 All notable changes to **FinTrack** are documented in this file.
 
+## [0.1.1] - 2026-12-03
+
+### Improved
+- **Resilient Apple Pay Webhook Parsing**:
+  - Added support for negative Apple Wallet debit strings (`-RM 12.50`, Unicode minus `−18.90`), non-breaking spaces (`RM\u00A024.00`), and `MYR` suffixes.
+  - Made multi-line Shortcut input parsing order-independent (automatically detects the amount line even if `Merchant` appears before `Amount`).
+- **Live Apple Pay Tap Diagnostics**:
+  - Webhook error responses (`400`/`401`) now always return a clear `notification` message so iPhone displays the exact reason instead of a blank banner.
+  - Saves the last received Apple Pay webhook payload and status per user and displays it on `/setup-apple-pay` for instant troubleshooting.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

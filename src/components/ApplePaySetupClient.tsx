@@ -21,7 +21,10 @@ import { AppShell } from "./AppShell";
 import { CategoryIcon } from "./CategoryIcon";
 import type { CategoryOption } from "./TransactionModal";
 import type { SessionUser } from "@/lib/auth";
-import type { PublishedShortcutInfo } from "@/lib/published-shortcut";
+import type {
+  LastWebhookLog,
+  PublishedShortcutInfo,
+} from "@/lib/published-shortcut";
 import { formatDateKey, formatTimeShort } from "@/lib/timezone";
 
 export interface ApiKeySummary {
@@ -37,6 +40,7 @@ interface ApplePaySetupClientProps {
   initialKeys: ApiKeySummary[];
   categories: CategoryOption[];
   initialPublished: PublishedShortcutInfo;
+  lastWebhook: LastWebhookLog | null;
 }
 
 const subscribeNoop = () => () => {};
@@ -51,6 +55,7 @@ export function ApplePaySetupClient({
   initialKeys,
   categories,
   initialPublished,
+  lastWebhook,
 }: ApplePaySetupClientProps) {
   const activeCategories = categories.filter((c) => !c.isArchived);
 
@@ -294,6 +299,26 @@ export function ApplePaySetupClient({
           </p>
         </div>
       </div>
+
+      {lastWebhook && (
+        <div
+          className={lastWebhook.ok ? "banner-success" : "banner-warning"}
+          role="status"
+          style={{ flexDirection: "column", alignItems: "flex-start", gap: 4 }}
+        >
+          <div>
+            <strong>
+              Last iPhone Tap ({formatDateKey(lastWebhook.timestamp)}{" "}
+              {formatTimeShort(lastWebhook.timestamp)}) —{" "}
+              {lastWebhook.ok ? "Saved" : `Failed (HTTP ${lastWebhook.status})`}
+            </strong>
+            : {lastWebhook.message}
+          </div>
+          <div className="mono" style={{ fontSize: 12, opacity: 0.85, wordBreak: "break-all" }}>
+            Received: {lastWebhook.receivedPreview}
+          </div>
+        </div>
+      )}
 
       {/* Main 2-Card Clean Layout */}
       <div className="two-col-grid">

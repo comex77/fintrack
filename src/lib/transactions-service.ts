@@ -89,13 +89,13 @@ export async function ingestApplePayTransaction(params: {
 }) {
   await ensureDbReady();
 
-  const amountSen = parseMyrAmountToSen(params.amount);
+  const amountSen = parseMyrAmountToSen(params.amount, { allowAbsolute: true });
   if (amountSen === null) {
     return {
       ok: false as const,
       status: 400,
       error:
-        "Invalid or missing 'amount'. Send a positive MYR amount like 18.50 or 'RM 18.50'.",
+        "Missing or invalid amount. Make sure your iPhone Automation passes Amount (Shortcut Input) into Run Shortcut.",
     };
   }
 

@@ -382,17 +382,25 @@ export function buildShareableTemplateShortcutPlist(options: {
 /**
  * Parses a compact multi-line or pipe-delimited string sent by the generated
  * FinTrack Apple Shortcut (e.g. "RM 18.50\nZus Coffee\nMaybank Visa").
+ *
+ * Order-independent: automatically detects whichever line contains the MYR
+ * amount even if Merchant was placed on line 1 or a field was blank.
  */
 export function parseRawApplePayInput(raw: unknown): {
   amount?: string;
   merchant?: string;
   card?: string;
 } {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return { amount: String(Math.abs(raw)) };
+  }
   if (typeof raw !== "string") return {};
-  const trimmed = raw.trim();
+  const trimmed = raw
+    .replace(/[\u2212\u2013\u2014]/g, "-")
+    .replace(/[\u00A0\u202F]/g, " ")
+    .trim();
   if (!trimmed) return {};
 
-  // Split by newlines or pipe separator
   const parts = (
     trimmed.includes("\n")
       ? trimmed.split(/\r?\n/)
@@ -404,6 +412,37 @@ export function parseRawApplePayInput(raw: unknown): {
     .filter(Boolean);
 
   if (parts.length >= 2) {
+    // Detect which line looks strictly like a currency/number amount
+    const pureAmountRegex =
+      /^-?\s*(?:MYR|RM|[$£€])?\s*\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?\s*(?:MYR|RM)?$|^-?\s*(?:MYR|RM|[$£€])?\s*\d+(?:\.\d{1,2})?\s*(?:MYR|RM)?$/i;
+
+    const amountIdx = parts.findIndex((p) => pureAmountRegex.test(p));
+    if (amountIdx !== -1) {
+      const amount = parts[amountIdx];
+      const others = parts.filter((_, idx) => idx !== amountIdx);
+      return {
+        amount,
+        merchant: others[0],
+        card: others[1],
+      };
+    }
+
+    // Fallback: check if any line contains an embedded RM/MYR amount
+    const embeddedIdx = parts.findIndex((p) =>
+      /(?:MYR|RM)\s*\d+(?:,\d{3})*(?:\.\d{1,2})?/i.test(p)
+    );
+    if (embeddedIdx !== -1) {
+      const m = parts[embeddedIdx].match(
+        /-?\s*(?:MYR|RM)\s*\d+(?:,\d{3})*(?:\.\d{1,2})?/i
+      );
+      const others = parts.filter((_, idx) => idx !== embeddedIdx);
+      return {
+        amount: m?.[0]?.trim() || parts[embeddedIdx],
+        merchant: others[0],
+        card: others[1],
+      };
+    }
+
     return {
       amount: parts[0],
       merchant: parts[1],
@@ -414,7 +453,7 @@ export function parseRawApplePayInput(raw: unknown): {
   // Single-line fallback: extract an MYR/numeric amount and treat remaining text as merchant
   const single = parts[0];
   const amountMatch = single.match(
-    /(?:MYR|RM)?\s*\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?/i
+    /-?\s*(?:MYR|RM)?\s*\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?\s*(?:MYR|RM)?|-?\s*\d+(?:\.\d{1,2})?/i
   );
   if (!amountMatch) {
     return { merchant: single };

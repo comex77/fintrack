@@ -1,42 +1,63 @@
 const MAX_AMOUNT_MYR = 10_000_000;
 
+export interface ParseAmountOptions {
+  /**
+   * Apple Wallet Transaction automations sometimes report outgoing purchases
+   * as negative amounts (e.g. "-RM 12.50" or "−12.50"). When true, leading
+   * minus signs are treated as positive spending amounts.
+   */
+  allowAbsolute?: boolean;
+}
+
 /**
  * Parses an incoming MYR amount from numbers or formatted strings (such as iOS
  * Wallet / Apple Shortcuts outputs like "RM 18.50", "MYR 1,234.00", "RM12.9",
- * or plain numbers like 18.5) into exact integer sen.
+ * "-RM 15.00", "12.50 MYR", or plain numbers like 18.5) into exact integer sen.
  *
- * Returns null if the input is empty, non-numeric, zero, negative, or out of bounds.
+ * Returns null if the input is empty, non-numeric, zero, negative (unless
+ * allowAbsolute is true), or out of bounds.
  */
-export function parseMyrAmountToSen(input: unknown): number | null {
+export function parseMyrAmountToSen(
+  input: unknown,
+  options?: ParseAmountOptions
+): number | null {
+  const allowAbsolute = Boolean(options?.allowAbsolute);
+
   if (typeof input === "number") {
-    if (!Number.isFinite(input) || input <= 0 || input > MAX_AMOUNT_MYR) {
+    const val = allowAbsolute ? Math.abs(input) : input;
+    if (!Number.isFinite(val) || val <= 0 || val > MAX_AMOUNT_MYR) {
       return null;
     }
-    return Math.round(input * 100);
+    return Math.round(val * 100);
   }
 
   if (typeof input !== "string") {
     return null;
   }
 
-  const trimmed = input.trim();
+  // Normalize Unicode minus/dash characters and non-breaking spaces
+  let trimmed = input
+    .replace(/[\u2212\u2013\u2014]/g, "-")
+    .replace(/[\u00A0\u202F]/g, " ")
+    .trim();
   if (!trimmed) {
     return null;
   }
 
-  // Reject explicit negative amounts
-  if (/^-/.test(trimmed) || /^\(.*\)$/.test(trimmed)) {
-    return null;
+  const isNegative = /^-/.test(trimmed) || /^\(.*\)$/.test(trimmed);
+  if (isNegative) {
+    if (!allowAbsolute) return null;
+    trimmed = trimmed.replace(/^[-(\s]+/, "").replace(/[)\s]+$/, "");
   }
 
   // Strip currency codes/symbols (RM, MYR, $, etc.) and spaces/commas
   let cleaned = trimmed
     .replace(/\b(MYR|RM)\b/gi, "")
-    .replace(/^RM/i, "")
+    .replace(/^(MYR|RM)/i, "")
+    .replace(/(MYR|RM)$/i, "")
     .replace(/[$£€¥₹,\s]/g, "")
     .trim();
 
-  // If still contains stray non-numeric characters, try extracting the first decimal number
   if (!/^\d+(\.\d+)?$/.test(cleaned)) {
     const match = cleaned.match(/(\d+(?:\.\d{1,2})?)/);
     if (!match) return null;

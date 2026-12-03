@@ -93,12 +93,28 @@ describe("parseTransactedAt & timezone", () => {
 });
 
 describe("Apple Shortcut generator & raw input parser", () => {
-  it("parses 3-line and pipe-separated Apple Pay text inputs", () => {
+  it("parses negative Apple Wallet debits when allowAbsolute is enabled", () => {
+    assert.equal(parseMyrAmountToSen("-RM 12.50", { allowAbsolute: true }), 1250);
+    assert.equal(parseMyrAmountToSen("−18.90", { allowAbsolute: true }), 1890);
+    assert.equal(parseMyrAmountToSen("RM\u00A024.00", { allowAbsolute: true }), 2400);
+    assert.equal(parseMyrAmountToSen("15.50 MYR", { allowAbsolute: true }), 1550);
+  });
+
+  it("parses 3-line and pipe-separated Apple Pay text inputs in any line order", () => {
     assert.deepEqual(
       parseRawApplePayInput("RM 18.50\nZus Coffee\nMaybank Visa"),
       {
         amount: "RM 18.50",
         merchant: "Zus Coffee",
+        card: "Maybank Visa",
+      }
+    );
+
+    assert.deepEqual(
+      parseRawApplePayInput("Jaya Grocer\n-RM 34.80\nMaybank Visa"),
+      {
+        amount: "-RM 34.80",
+        merchant: "Jaya Grocer",
         card: "Maybank Visa",
       }
     );

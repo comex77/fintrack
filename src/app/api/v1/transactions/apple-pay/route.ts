@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authenticateApiKey } from "@/lib/api-keys";
 import { parseRawApplePayInput } from "@/lib/apple-shortcut-generator";
 import { formatMyr } from "@/lib/money";
+import { saveLastWebhookLog } from "@/lib/published-shortcut";
 import {
   getUserTodayTotalSen,
   ingestApplePayTransaction,
@@ -21,6 +22,8 @@ export async function GET(request: Request) {
         ok: false,
         error:
           "Unauthorized. Include header 'Authorization: Bearer <YOUR_API_KEY>'.",
+        notification:
+          "FinTrack error: Invalid API key. Update your key in the FinTrack Apple Pay shortcut.",
       },
       { status: 401 }
     );
@@ -56,6 +59,8 @@ export async function POST(request: Request) {
         ok: false,
         error:
           "Unauthorized. Include header 'Authorization: Bearer <YOUR_API_KEY>'.",
+        notification:
+          "FinTrack error: Invalid API key. Update your key in the FinTrack Apple Pay shortcut.",
       },
       { status: 401 }
     );
@@ -63,6 +68,7 @@ export async function POST(request: Request) {
 
   let payload: Record<string, unknown> = {};
   const contentType = request.headers.get("content-type") || "";
+  const now = Date.now();
 
   try {
     if (contentType.includes("application/json")) {
@@ -81,20 +87,36 @@ export async function POST(request: Request) {
     } else {
       const rawText = await request.text();
       if (rawText.trim()) {
-        payload = JSON.parse(rawText) as Record<string, unknown>;
+        try {
+          payload = JSON.parse(rawText) as Record<string, unknown>;
+        } catch {
+          // Accept plain text body directly as raw Shortcut Input
+          payload = { raw: rawText };
+        }
       }
     }
   } catch {
+    const errMsg =
+      "Could not parse request body. Send JSON with { amount, merchant, category, card }.";
+    await saveLastWebhookLog(auth.user.id, {
+      timestamp: now,
+      status: 400,
+      ok: false,
+      receivedPreview: "(unparseable request body)",
+      message: errMsg,
+    }).catch(() => {});
+
     return NextResponse.json(
       {
         ok: false,
-        error:
-          "Could not parse request body. Send JSON with { amount, merchant, category, card }.",
+        error: errMsg,
+        notification: `FinTrack error: ${errMsg}`,
       },
       { status: 400 }
     );
   }
 
+  const receivedPreview = JSON.stringify(payload).slice(0, 260);
   const rawParsed = parseRawApplePayInput(payload.raw);
 
   const result = await ingestApplePayTransaction({
@@ -113,11 +135,31 @@ export async function POST(request: Request) {
   });
 
   if (!result.ok) {
+    await saveLastWebhookLog(auth.user.id, {
+      timestamp: now,
+      status: result.status,
+      ok: false,
+      receivedPreview,
+      message: result.error,
+    }).catch(() => {});
+
     return NextResponse.json(
-      { ok: false, error: result.error },
+      {
+        ok: false,
+        error: result.error,
+        notification: `FinTrack error: ${result.error}`,
+      },
       { status: result.status }
     );
   }
+
+  await saveLastWebhookLog(auth.user.id, {
+    timestamp: now,
+    status: 201,
+    ok: true,
+    receivedPreview,
+    message: result.notification,
+  }).catch(() => {});
 
   return NextResponse.json(result, { status: 201 });
 }
